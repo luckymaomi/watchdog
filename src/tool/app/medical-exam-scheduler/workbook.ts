@@ -113,16 +113,21 @@ function parseRosterSheets(sheets: SheetRows[]): RosterParseResult {
 }
 
 function parseCandidateSheet(sheet: SheetRows): CandidateSheet | null {
-    const header = (sheet.rows[0] || []).map(normalizeText);
-    if (header.length !== 4 || CANDIDATE_HEADERS.some((name, index) => header[index] !== name)) return null;
-    const indexes: CandidateHeaderIndexes = { employeeId: 0, name: 1, examDate: 2, note: 3 };
+    const header = findHeader(sheet.rows, CANDIDATE_HEADERS);
+    if (!header) return null;
+    const indexes: CandidateHeaderIndexes = {
+        employeeId: header.map.get("员工号") as number,
+        name: header.map.get("姓名") as number,
+        examDate: header.map.get("体检日") as number,
+        note: header.map.get("备注") as number
+    };
     const people: MedicalExamPerson[] = [];
     const issues: HealthItem[] = [];
     const seen = new Set<string>();
-    sheet.rows.slice(1).forEach((row, offset) => {
-        const sourceRow = offset + 2;
-        const employeeId = normalizeEmployeeId(row[0]);
-        const name = normalizeText(row[1]);
+    sheet.rows.slice(header.rowIndex + 1).forEach((row, offset) => {
+        const sourceRow = header.rowIndex + offset + 2;
+        const employeeId = normalizeEmployeeId(row[indexes.employeeId]);
+        const name = normalizeText(row[indexes.name]);
         if (!employeeId && !name) return;
         if (!employeeId) {
             issues.push(healthItem(`${sheet.name}-missing-id-${sourceRow}`, "error", "待排名单员工号缺失", `${sheet.name} 第 ${sourceRow} 行没有员工号。`));
@@ -133,14 +138,15 @@ function parseCandidateSheet(sheet: SheetRows): CandidateSheet | null {
             return;
         }
         seen.add(employeeId);
-        const examDate = parseBusinessDate(row[2]);
-        if (normalizeText(row[2]) && !examDate) issues.push(healthItem(`${sheet.name}-invalid-date-${sourceRow}`, "error", "体检日无法识别", `${sheet.name} 第 ${sourceRow} 行的体检日无法识别。`));
+        const rawExamDate = row[indexes.examDate];
+        const examDate = parseBusinessDate(rawExamDate);
+        if (normalizeText(rawExamDate) && !examDate) issues.push(healthItem(`${sheet.name}-invalid-date-${sourceRow}`, "error", "体检日无法识别", `${sheet.name} 第 ${sourceRow} 行的体检日无法识别。`));
         people.push({
             employeeId, name, sourceRow, department: "", technicalInfo: "", isNorthAmericaLeader: false,
-            examDate, note: normalizeText(row[3]), matchedRoster: false, adjusted: false, adjustmentNotes: []
+            examDate, note: normalizeText(row[indexes.note]), matchedRoster: false, adjusted: false, adjustmentNotes: []
         });
     });
-    return { name: sheet.name, headerRowIndex: 0, indexes, people, issues };
+    return { name: sheet.name, headerRowIndex: header.rowIndex, indexes, people, issues };
 }
 
 function parseQuotaSheets(sheets: SheetRows[]): { slots: QuotaSlot[]; quotaMonths: QuotaMonth[]; issues: HealthItem[] } {
@@ -202,7 +208,7 @@ function parseMedicalSheets(sheets: SheetRows[]): MedicalWorkbookImport {
     sheets.filter((sheet) => CANDIDATE_SHEET_PATTERN.test(sheet.name)).forEach((sheet) => {
         const candidate = parseCandidateSheet(sheet);
         if (candidate) candidateSheets.push(candidate);
-        else issues.push(healthItem(`${sheet.name}-invalid-headers`, "error", "月度名单表头不符合规范", `${sheet.name} 必须只有“员工号、姓名、体检日、备注”四列表头。`));
+        else issues.push(healthItem(`${sheet.name}-invalid-headers`, "error", "月度名单缺少必要表头", `${sheet.name} 需要识别到“员工号、姓名、体检日、备注”表头。`));
     });
     const quota = parseQuotaSheets(sheets);
     issues.push(...quota.issues);

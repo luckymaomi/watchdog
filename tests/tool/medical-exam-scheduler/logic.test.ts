@@ -70,6 +70,54 @@ describe("medical exam scheduler logic", () => {
     ]);
   });
 
+  it("recognizes monthly candidate sheets by header names even with trailing empties or reordered columns", () => {
+    const trailingEmpty = logic.parseMedicalSheets([
+      { name: "可用日期2026", rows: quotaRows },
+      {
+        name: "2026.11",
+        rows: [
+          ["员工号", "姓名", "体检日", "备注", "", "", "", ""],
+          [100001, "甲", "", "", null, null, null, null],
+          [100002, "乙", "", ""]
+        ]
+      }
+    ]);
+    expect(trailingEmpty.candidateSheets).toHaveLength(1);
+    expect(trailingEmpty.candidateSheets[0].people.map((person) => person.employeeId)).toEqual(["100001", "100002"]);
+    expect(trailingEmpty.issues.some((item) => item.id.includes("invalid-headers"))).toBe(false);
+
+    const reordered = logic.parseMedicalSheets([
+      { name: "可用日期2026", rows: quotaRows },
+      {
+        name: "2026.12",
+        rows: [
+          ["备注", "额外列", "姓名", "员工号", "体检日", ""],
+          ["原备注", "忽略", "甲", 100001, "2026-12-02", ""]
+        ]
+      }
+    ]);
+    expect(reordered.candidateSheets).toHaveLength(1);
+    expect(reordered.candidateSheets[0].indexes).toEqual({
+      employeeId: 3,
+      name: 2,
+      examDate: 4,
+      note: 0
+    });
+    expect(reordered.candidateSheets[0].people[0]).toMatchObject({
+      employeeId: "100001",
+      name: "甲",
+      examDate: "2026-12-02",
+      note: "原备注"
+    });
+
+    const missingHeader = logic.parseMedicalSheets([
+      { name: "可用日期2026", rows: quotaRows },
+      { name: "2026.11", rows: [["员工号", "姓名", "体检日"], [100001, "甲", ""]] }
+    ]);
+    expect(missingHeader.candidateSheets).toHaveLength(0);
+    expect(missingHeader.issues.some((item) => item.id === "2026.11-invalid-headers")).toBe(true);
+  });
+
   it("leaves north America leaders unassigned and allocates only other people", () => {
     const roster = logic.parseRosterSheets([{ name: "花名册", rows: rosterRows }]);
     const imported = logic.parseMedicalSheets([
