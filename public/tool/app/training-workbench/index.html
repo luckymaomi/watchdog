@@ -419,7 +419,7 @@
             <div class="section-head">
                 <div>
                     <h2 class="section-title">有效期更新设置</h2>
-                    <p class="section-intro">先确认人员信息表，再多选培训类型和共同已录入月份，点击“一键更新”生成预览。</p>
+                    <p class="section-intro">正确流程：先把实力表最新「人员信息」复制进本培训总表的人员信息表 → 再在本页选类型与月份做一键更新并导出 → 最后按人把有效期回写到实力表。不要跳过第一步，也不要在人序不一致时整列按行粘贴。</p>
                 </div>
             </div>
             <div class="form-grid form-grid-3">
@@ -535,8 +535,34 @@
         </section>
     </main>
 
+    <div class="validity-flow-overlay is-open" id="validityFlowOverlay" role="dialog" aria-modal="true" aria-labelledby="validityFlowTitle">
+        <div class="validity-flow-dialog" role="document">
+            <h2 class="validity-flow-title" id="validityFlowTitle">有效期更新前必读</h2>
+            <ol class="validity-flow-steps">
+                <li>先把实力表里最新的「人员信息」复制进培训总表的人员信息表，保证人员和有效期底数与实力表一致。</li>
+                <li>再在本页选择培训类型与共同已录入月份，点击「一键更新」，核对预览后导出副本。</li>
+                <li>最后把导出结果中的有效期按人回写到实力表；人序不一致时不要整列按行粘贴。</li>
+            </ol>
+            <p class="validity-flow-warn">跳过第 1 步直接在旧培训表上更新再粘回实力表，可能因换行把有效期贴错人。</p>
+            <p class="validity-flow-hint">点击周围空白处可关闭。每次打开本页都会再次提示。</p>
+        </div>
+    </div>
+
     <script src="../../../libs/xlsx-js-style.min.js"></script>
     <script src="../../../libs/echarts.min.js"></script>
     <script type="module" src="./app.js"></script>
+    <script>
+        (function () {
+            const overlay = document.getElementById("validityFlowOverlay");
+            if (!overlay) return;
+            const close = () => overlay.classList.remove("is-open");
+            overlay.addEventListener("click", (event) => {
+                if (event.target === overlay) close();
+            });
+            document.addEventListener("keydown", (event) => {
+                if (event.key === "Escape") close();
+            });
+        })();
+    </script>
 </body>
 </html>
