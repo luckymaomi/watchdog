@@ -115,16 +115,14 @@ export async function buildDangerousGoodsFiles(templates: DangerousGoodsTemplate
     const instructor = await fillInstructorSurvey(templates.instructorSurvey, draft);
     const attitude = await fillAttitude(templates.attitude, draft);
     const attendance = await fillAttendance(templates.attendance, draft);
+    const blankCopies = draft.participants.length + 1;
     const files: DangerousGoodsFile[] = [
         { fileName: "危险品复训_教员评估员调查问卷.docx", bytes: instructor },
         { fileName: "危险品复训_学员态度评价表.docx", bytes: attitude },
-        { fileName: "危险品复训_签到表.docx", bytes: attendance }
+        { fileName: "危险品复训_签到表.docx", bytes: attendance },
+        { fileName: "危险品复训_学员培训后调查问卷_打3份.docx", bytes: await cloneRaw(templates.postSurvey) },
+        { fileName: `危险品复训_飞行机组任务模拟评估表_打${blankCopies}份.docx`, bytes: await cloneRaw(templates.simulation) },
+        { fileName: `危险品复训_飞行机组试卷_打${blankCopies}份.docx`, bytes: await cloneRaw(templates.exam) }
     ];
-    for (let index = 1; index <= 3; index++) files.push({ fileName: `危险品复训_学员培训后调查问卷_${index}.docx`, bytes: await cloneRaw(templates.postSurvey) });
-    const copies = draft.participants.length + 1;
-    for (let index = 1; index <= copies; index++) {
-        files.push({ fileName: `危险品复训_飞行机组任务模拟评估表_${index}.docx`, bytes: await cloneRaw(templates.simulation) });
-        files.push({ fileName: `危险品复训_飞行机组试卷_${index}.docx`, bytes: await cloneRaw(templates.exam) });
-    }
     return files.map((file) => ({ ...file, fileName: safe(file.fileName) }));
 }

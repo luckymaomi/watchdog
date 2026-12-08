@@ -32,7 +32,10 @@ describe("dangerous goods retraining", () => {
     expect(draft.participants).toHaveLength(count);
     expect(DangerousGoodsLogic.canExportDangerousGoods(draft)).toBe(true);
     const files = await buildDangerousGoodsFiles(templates, draft);
-    expect(files).toHaveLength(6 + 2 * (count + 1));
+    expect(files).toHaveLength(6);
+    expect(files[3].fileName).toBe("危险品复训_学员培训后调查问卷_打3份.docx");
+    expect(files[4].fileName).toBe(`危险品复训_飞行机组任务模拟评估表_打${count + 1}份.docx`);
+    expect(files[5].fileName).toBe(`危险品复训_飞行机组试卷_打${count + 1}份.docx`);
     for (const [outputIndex, source, start, footerCount] of [[1, templates.attitude, 3, 1], [2, templates.attendance, 9, 0]] as const) {
       const before = await JSZip.loadAsync(source);
       const after = await JSZip.loadAsync(files[outputIndex].bytes);
@@ -73,8 +76,8 @@ describe("dangerous goods retraining", () => {
         if (name !== "word/document.xml" && !before.files[name].dir) expect(await after.file(name)!.async("uint8array")).toEqual(await before.file(name)!.async("uint8array"));
       }
     }
-    expect(files.filter(f => f.fileName.includes("飞行机组任务模拟评估表"))).toHaveLength(count + 1);
-    expect(files.filter(f => f.fileName.includes("飞行机组试卷"))).toHaveLength(count + 1);
+    expect(files.filter(f => f.fileName.includes("飞行机组任务模拟评估表"))).toHaveLength(1);
+    expect(files.filter(f => f.fileName.includes("飞行机组试卷"))).toHaveLength(1);
   });
 
   it("matches the roster and validates required dates", () => {
@@ -88,14 +91,20 @@ describe("dangerous goods retraining", () => {
     expect(DangerousGoodsLogic.canExportDangerousGoods(draft)).toBe(true);
   });
 
-  it("exports one filled set, three post surveys and N+1 untouched copies", async () => {
+  it("exports one filled set and three blank templates with print-count suffixes", async () => {
     const draft = DangerousGoodsLogic.buildDangerousGoodsDraft(roster, {
       sourceText: "张三 李四", instructor: "教员甲", trainingDate: "2026-10-20", taskDate: "2026-10-21", examDate: "2026-10-22", location: "飞行部会议室"
     });
     const files = await buildDangerousGoodsFiles(templates, draft);
-    expect(files).toHaveLength(3 + 3 + 2 * 3);
+    expect(files).toHaveLength(6);
     expect(files[0].fileName).toContain("教员评估员调查问卷");
     expect(files[2].fileName).toContain("签到表");
+    expect(files[3].fileName).toBe("危险品复训_学员培训后调查问卷_打3份.docx");
+    expect(files[4].fileName).toBe("危险品复训_飞行机组任务模拟评估表_打3份.docx");
+    expect(files[5].fileName).toBe("危险品复训_飞行机组试卷_打3份.docx");
+    expect(files[3].bytes).toEqual(templates.postSurvey);
+    expect(files[4].bytes).toEqual(templates.simulation);
+    expect(files[5].bytes).toEqual(templates.exam);
     const instructorXml = await (await JSZip.loadAsync(files[0].bytes)).file("word/document.xml")!.async("string");
     expect(instructorXml).toContain("教员甲");
     const attitudeXml = await (await JSZip.loadAsync(files[1].bytes)).file("word/document.xml")!.async("string");
@@ -113,8 +122,5 @@ describe("dangerous goods retraining", () => {
     expect(documentElement.textContent).toContain("培训地点飞行部会议室");
     expect(documentElement.textContent).toContain("10月22日(9:00-12:00)上午签名");
     expect(documentElement.textContent).toContain("10月22日(13:00-17:30)下午签名");
-    expect(files.filter(item => item.fileName.includes("学员培训后调查问卷"))).toHaveLength(3);
-    expect(files.filter(item => item.fileName.includes("飞行机组任务模拟评估表"))).toHaveLength(3);
-    expect(files.filter(item => item.fileName.includes("飞行机组试卷"))).toHaveLength(3);
   });
 });

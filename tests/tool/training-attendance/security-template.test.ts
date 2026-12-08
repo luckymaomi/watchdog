@@ -44,6 +44,7 @@ describe("安保模板字段填充", () => {
         const doc = parseWordXml(await zip.file("word/document.xml")!.async("string"));
         const rows = wordRows(wordChildren(wordChildren(doc.documentElement!, "body")[0], "tbl")[0]);
         expect(wordText(rows[0].cells[0])).toBe("姓名");
+        expect(wordText(rows[0].cells[1])).toBe("");
         expect(wordText(rows[0].cells[4])).toBe("");
         expect(wordText(rows[1].cells[1])).toBe("飞行部");
         for (const row of rows.slice(3, 9)) {
