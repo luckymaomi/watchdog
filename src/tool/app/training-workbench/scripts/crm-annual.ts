@@ -1,4 +1,5 @@
 import { TrainingToolCrmInstructors } from "./crm-instructors";
+import { TrainingToolTrainingIgnoreList } from "./training-ignore-list";
 import { TrainingToolTrainingRecordPolicy } from "./training-record-policy";
 import { TrainingToolUtils } from "./utils";
 import type {
@@ -11,6 +12,7 @@ import type {
 const Utils = TrainingToolUtils;
   const TrainingRecordPolicy = TrainingToolTrainingRecordPolicy;
   const CrmInstructors = TrainingToolCrmInstructors;
+  const TrainingIgnoreList = TrainingToolTrainingIgnoreList;
 
   const CRM_SHEET_NAME = "CRM";
   const LEADER_QUALIFICATION_CODES = ["RAMA", "REUO", "RWAS", "RSEA"] as const;
@@ -115,7 +117,8 @@ const Utils = TrainingToolUtils;
     return analysis.peopleInfo.rows
       .map((row) => getPersonBasics(row, analysis.peopleInfo))
       .filter((person) => person.employeeId || person.name)
-      .filter((person) => !instructorSet.has(person.name));
+      .filter((person) => !instructorSet.has(person.name))
+      .filter((person) => !TrainingIgnoreList.shouldIgnoreAllProjects(person));
   }
 
   function getCrmSheetInfo(workbook: TrainingToolWorkbook | null, scanner: TrainingScanner): TrainingToolSheetInfo | null {

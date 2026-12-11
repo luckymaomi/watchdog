@@ -136,7 +136,7 @@ const Config = TrainingToolConfig;
     });
 
     const groups = [
-      { label: "不飞人员（所有资质不监控）", names: nonFlyingPeople },
+      { label: "不飞人员（所有资质不监控，亦不进入 CRM 应参加／未参加）", names: nonFlyingPeople },
       { label: "安保教员（航空安保、TSA 不监控）", names: securityInstructors },
       { label: "CRM 教员（不进入 CRM 未参加名单）", names: crmInstructors }
     ].filter((group) => group.names.length);
