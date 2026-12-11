@@ -143,6 +143,7 @@ function parseCandidateSheet(sheet: SheetRows): CandidateSheet | null {
         if (normalizeText(rawExamDate) && !examDate) issues.push(healthItem(`${sheet.name}-invalid-date-${sourceRow}`, "error", "体检日无法识别", `${sheet.name} 第 ${sourceRow} 行的体检日无法识别。`));
         people.push({
             employeeId, name, sourceRow, department: "", technicalInfo: "", isNorthAmericaLeader: false,
+            isLeader: false, isForeignPilot: false,
             examDate, note: normalizeText(row[indexes.note]), matchedRoster: false, adjusted: false, adjustmentNotes: []
         });
     });

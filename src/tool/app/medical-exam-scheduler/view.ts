@@ -63,12 +63,20 @@ function renderHealth(items: HealthItem[]): void {
         `).join("");
 }
 
+function personTags(person: MedicalExamPerson): string {
+    const tags: string[] = [];
+    if (person.isNorthAmericaLeader) tags.push(`<span class="person-badge">北美带队</span>`);
+    if (person.isLeader) tags.push(`<span class="person-badge tag-leader">领导</span>`);
+    if (person.isForeignPilot) tags.push(`<span class="person-badge tag-foreign">外籍</span>`);
+    return tags.join("");
+}
+
 function personChoice(person: MedicalExamPerson, selected: ReadonlySet<string>): string {
     return `
         <label class="person-choice${person.isNorthAmericaLeader ? " is-leader" : ""}">
             <input class="person-select" type="checkbox" data-employee-id="${escapeHtml(person.employeeId)}"${selected.has(person.employeeId) ? " checked" : ""}>
             <span>
-                <strong>${escapeHtml(person.name || "未填写姓名")}${person.isNorthAmericaLeader ? " · 北美带队" : ""}</strong>
+                <strong>${escapeHtml(person.name || "未填写姓名")}${personTags(person)}</strong>
                 <small>${escapeHtml(person.employeeId)}${person.technicalInfo ? ` · ${escapeHtml(person.technicalInfo)}` : ""}</small>
             </span>
         </label>
@@ -109,7 +117,7 @@ function renderLeaders(people: MedicalExamPerson[], slots: QuotaSlot[], selected
         ? leaders.map(({ person, warning }) => `
             <tr>
                 <td class="select-column"><input class="person-select" type="checkbox" data-employee-id="${escapeHtml(person.employeeId)}"${selected.has(person.employeeId) ? " checked" : ""}></td>
-                <td><strong>${escapeHtml(person.name || "未填写姓名")}</strong></td>
+                <td><strong>${escapeHtml(person.name || "未填写姓名")}</strong>${personTags(person)}</td>
                 <td>${escapeHtml(person.employeeId)}</td>
                 <td>${escapeHtml(person.technicalInfo || "未匹配")}</td>
                 <td>${escapeHtml(person.examDate || "待分配")}</td>
@@ -127,6 +135,8 @@ function renderSummary(people: MedicalExamPerson[], slots: QuotaSlot[]): void {
     const values = [
         ["待排总人数", people.length],
         ["北美带队", leaders.length],
+        ["领导", people.filter((person) => person.isLeader).length],
+        ["外籍飞行员", people.filter((person) => person.isForeignPilot).length],
         ["已预排", assigned],
         ["待分配", people.length - assigned],
         ["带队未安排", leaders.filter((person) => !person.examDate).length],

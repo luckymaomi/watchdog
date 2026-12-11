@@ -237,4 +237,96 @@ describe("medical exam scheduler logic", () => {
     const notes = pending.find((person) => person.employeeId === "100001")?.adjustmentNotes || [];
     expect(notes[notes.length - 1]).toContain("待分配");
   });
+
+  it("recognizes the fixed leader list and pure English pilot names", () => {
+    const names = ["夏晴", "伍文彬", "李星龙", "姚诚", "仪少丰", "吴熙泰", "Jan HRASKO", "张三 John"];
+    const roster = logic.parseRosterSheets([{
+      name: "花名册",
+      rows: [["姓名", "员工号", "RAMA"], ...names.map((name, index) => [name, 200001 + index, ""])]
+    }]);
+    const imported = logic.parseMedicalSheets([
+      { name: "可用日期2026", rows: [["2026年11月日期", "2026年11月额度"], [new Date(2026, 10, 2), 2]] },
+      {
+        name: "2026.11",
+        rows: [["员工号", "姓名", "体检日", "备注"], ...names.map((name, index) => [200001 + index, name, "", ""])]
+      }
+    ]);
+    const people = logic.enrichPeople(imported.candidateSheets[0].people, roster.people);
+
+    expect(people.slice(0, 6).every((person) => person.isLeader)).toBe(true);
+    expect(people.find((person) => person.name === "Jan HRASKO")?.isForeignPilot).toBe(true);
+    expect(people.find((person) => person.name === "张三 John")?.isForeignPilot).toBe(false);
+  });
+
+  it("keeps leaders, foreign pilots and north America leaders out of both allocation modes", () => {
+    const rows = [
+      ["姓名", "员工号", "RAMA"],
+      ["夏晴", 300001, ""],
+      ["伍文彬", 300002, 1],
+      ["Jan HRASKO", 300003, ""],
+      ["李四", 300004, ""],
+      ["张三 John", 300005, ""]
+    ];
+    const roster = logic.parseRosterSheets([{ name: "花名册", rows }]);
+    const imported = logic.parseMedicalSheets([
+      {
+        name: "可用日期2026",
+        rows: [
+          ["2026年12月日期", "2026年12月额度"],
+          [new Date(2026, 11, 2), 2],
+          [new Date(2026, 11, 3), 2]
+        ]
+      },
+      {
+        name: "2026.12",
+        rows: [
+          ["员工号", "姓名", "体检日", "备注"],
+          [300001, "夏晴", "", ""],
+          [300002, "伍文彬", "", ""],
+          [300003, "Jan HRASKO", "", ""],
+          [300004, "李四", "", ""],
+          [300005, "张三 John", "", ""]
+        ]
+      }
+    ]);
+    const people = logic.enrichPeople(imported.candidateSheets[0].people, roster.people);
+    const automatic = logic.allocatePeople(people, imported.slots, () => 0.5);
+    expect(automatic.people.filter((person) => person.examDate).map((person) => person.employeeId).sort()).toEqual(["300004", "300005"]);
+
+    const remaining = logic.allocateRemainingPeople(people, imported.slots, () => 0.5);
+    expect(remaining.pendingEmployeeIds).toEqual([]);
+    expect(remaining.newlyAssignedEmployeeIds.slice().sort()).toEqual(["300004", "300005"]);
+    expect(remaining.people.filter((person) => ["300001", "300002", "300003"].includes(person.employeeId)).every((person) => !person.examDate)).toBe(true);
+  });
+
+  it("allocates remaining people without exceeding capacity and reports the newly assigned", () => {
+    const names = ["甲一", "乙一", "丙一"];
+    const roster = logic.parseRosterSheets([{
+      name: "花名册",
+      rows: [["姓名", "员工号", "RAMA"], ...names.map((name, index) => [name, 400001 + index, ""])]
+    }]);
+    const imported = logic.parseMedicalSheets([
+      {
+        name: "可用日期2026",
+        rows: [
+          ["2026年11月日期", "2026年11月额度"],
+          [new Date(2026, 10, 2), 3],
+          [new Date(2026, 10, 3), 3]
+        ]
+      },
+      {
+        name: "2026.11",
+        rows: [
+          ["员工号", "姓名", "体检日", "备注"],
+          ...names.map((name, index) => [400001 + index, name, "", ""])
+        ]
+      }
+    ]);
+    const people = logic.enrichPeople(imported.candidateSheets[0].people, roster.people);
+    const remaining = logic.allocateRemainingPeople(people, imported.slots, () => 0.5);
+    expect(remaining.pendingEmployeeIds).toEqual([]);
+    expect(remaining.newlyAssignedEmployeeIds.slice().sort()).toEqual(["400001", "400002", "400003"]);
+    expect(remaining.dailyLoads.map((load) => load.assigned)).toEqual([2, 1]);
+    expect(remaining.dailyLoads.every((load) => load.assigned <= load.capacity)).toBe(true);
+  });
 });

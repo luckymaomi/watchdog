@@ -343,6 +343,25 @@ body {
     background: var(--watchdog-info-bg);
 }
 
+.person-badge {
+    min-height: 18px;
+    margin-left: 5px;
+    padding: 1px 5px;
+    font-size: 10px;
+}
+
+.person-badge.tag-leader {
+    border-color: var(--watchdog-info-border);
+    background: var(--watchdog-info-bg);
+    color: var(--watchdog-info-text);
+}
+
+.person-badge.tag-foreign {
+    border-color: var(--watchdog-warning-border);
+    background: var(--watchdog-warning-bg);
+    color: var(--watchdog-warning-text);
+}
+
 .day-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));

@@ -19,8 +19,6 @@ const XLSX = window.XLSX as unknown as typeof XlsxRuntime;
 const exporter = createMedicalExamExporter(XLSX);
 
 let roster: RosterParseResult | null = null;
-let sourceWorkbook: XlsxRuntime.WorkBook | null = null;
-let sourceFileName = "";
 let imported: MedicalWorkbookImport | null = null;
 let candidateIndex = 0;
 let selectedMonth = "";
@@ -81,13 +79,14 @@ function renderCurrent(): void {
     view.renderHealth(health);
     view.renderWorkspace(people, slots, selectedEmployeeIds);
     const valid = !hasErrors(health);
-    const pendingCount = people.filter((person) => !person.examDate && !person.isNorthAmericaLeader).length;
+    const pendingCount = people.filter(logic.canAutoAllocate).length;
     view.requireElement("allocateButton", HTMLButtonElement).disabled = !valid || pendingCount === 0;
     view.requireElement("allocateButton", HTMLButtonElement).textContent = pendingCount === 0
-        ? "非北美带队已全部分配"
+        ? "可自动分配人员已全部安排"
         : "一键分配非北美带队";
+    view.requireElement("allocateRemainingButton", HTMLButtonElement).disabled = !valid || pendingCount === 0;
     const hasAssignments = people.some((person) => Boolean(person.examDate));
-    view.requireElement("exportButton", HTMLButtonElement).disabled = !valid || !sourceWorkbook || !hasAssignments;
+    view.requireElement("exportButton", HTMLButtonElement).disabled = !valid || !hasAssignments;
 }
 
 function resetPeople(): void {
@@ -139,9 +138,8 @@ async function handleRosterFile(file: File): Promise<void> {
 
 async function handleMedicalFile(file: File): Promise<void> {
     try {
-        sourceWorkbook = readWorkbook(await file.arrayBuffer());
-        sourceFileName = file.name;
-        imported = logic.parseMedicalSheets(workbookSheets(sourceWorkbook));
+        const workbook = readWorkbook(await file.arrayBuffer());
+        imported = logic.parseMedicalSheets(workbookSheets(workbook));
         candidateIndex = 0;
         selectedMonth = "";
         setupSelectors();
@@ -149,7 +147,6 @@ async function handleMedicalFile(file: File): Promise<void> {
         const type = imported.issues.some((item) => item.severity === "error") ? "danger" : "success";
         view.setStatus("medicalStatus", `已导入 ${file.name}：识别 ${imported.candidateSheets.length} 张待排名单、${imported.slots.length} 个正额度体检日。`, type);
     } catch (error) {
-        sourceWorkbook = null;
         imported = null;
         people = [];
         view.setStatus("medicalStatus", `体检工作簿解析失败：${error instanceof Error ? error.message : String(error)}`, "danger");
@@ -164,8 +161,25 @@ function allocate(): void {
     renderCurrent();
     const pending = result.pendingEmployeeIds.length;
     view.setStatus("medicalStatus", pending
-        ? `一键分配完成，仍有 ${pending} 名非北美带队因额度不足未分配。`
-        : "一键分配完成：所有未排的非北美带队均已安排。", pending ? "warning" : "success");
+        ? `一键分配完成，仍有 ${pending} 名可自动分配人员因额度不足未分配。`
+        : "一键分配完成：所有可自动分配人员均已安排。", pending ? "warning" : "success");
+}
+
+function allocateRemaining(): void {
+    if (!imported) return;
+    const monthKey = logic.candidateMonthKey(currentCandidate()?.name || "");
+    const result = logic.allocateRemainingPeople(people, currentSlots());
+    people = result.people;
+    selectedEmployeeIds.clear();
+    renderCurrent();
+    if (!monthKey || !result.newlyAssignedEmployeeIds.length) {
+        view.setStatus("medicalStatus", "没有可继续分配的人员，未导出锁班表。", "warning");
+        return;
+    }
+    const newlyAssignedIds = new Set(result.newlyAssignedEmployeeIds);
+    const newlyAssigned = people.filter((person) => newlyAssignedIds.has(person.employeeId));
+    exporter.exportLockTable(newlyAssigned, monthKey, "剩余人员");
+    view.setStatus("medicalStatus", `已分配剩余 ${result.newlyAssignedEmployeeIds.length} 人，并导出本次新增人员的锁班表。`, "success");
 }
 
 function moveSelected(): void {
@@ -193,9 +207,19 @@ function unassignSelected(): void {
 
 function exportCurrent(): void {
     const candidate = currentCandidate();
-    if (!sourceWorkbook || !candidate) return;
-    exporter.exportWorkbook(sourceWorkbook, sourceFileName, candidate.name, candidate.headerRowIndex, candidate.indexes, people);
-    view.setStatus("medicalStatus", "已导出体检预排工作簿。", "success");
+    if (!candidate) return;
+    const monthKey = logic.candidateMonthKey(candidate.name);
+    if (!monthKey) {
+        view.setStatus("medicalStatus", "当前名单无法识别月份，未导出锁班表。", "danger");
+        return;
+    }
+    const assignedCount = people.filter((person) => person.examDate.startsWith(monthKey)).length;
+    if (!assignedCount) {
+        view.setStatus("medicalStatus", "当前月份没有已分配到具体日期的人员，未导出锁班表。", "warning");
+        return;
+    }
+    exporter.exportLockTable(people, monthKey);
+    view.setStatus("medicalStatus", `已导出 ${monthKey} 锁班表，含 ${assignedCount} 名已分配人员。`, "success");
 }
 
 async function copyLeaderAssignments(): Promise<void> {
@@ -231,6 +255,7 @@ function bindEvents(): void {
         resetPeople();
     });
     view.requireElement("allocateButton", HTMLButtonElement).addEventListener("click", allocate);
+    view.requireElement("allocateRemainingButton", HTMLButtonElement).addEventListener("click", allocateRemaining);
     view.requireElement("moveButton", HTMLButtonElement).addEventListener("click", moveSelected);
     view.requireElement("unassignButton", HTMLButtonElement).addEventListener("click", unassignSelected);
     view.requireElement("clearSelectionButton", HTMLButtonElement).addEventListener("click", () => {
