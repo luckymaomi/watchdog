@@ -42,6 +42,8 @@ export interface MedicalExamPerson {
     department: string;
     technicalInfo: string;
     isNorthAmericaLeader: boolean;
+    isLeader: boolean;
+    isForeignPilot: boolean;
     examDate: string;
     note: string;
     matchedRoster: boolean;
@@ -88,6 +90,7 @@ export interface AllocationResult {
     people: MedicalExamPerson[];
     dailyLoads: DailyLoad[];
     pendingEmployeeIds: string[];
+    newlyAssignedEmployeeIds: string[];
 }
 
 export type WarningLevel = "scheduled" | "unassigned" | "none" | "notice30" | "warning15" | "urgent10" | "overdue";

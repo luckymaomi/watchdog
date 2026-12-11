@@ -13,20 +13,37 @@ import type {
 import { MedicalExamWorkbook as workbook } from "./workbook";
 
 const DAILY_RESERVED_CAPACITY = 2;
+const LEADER_NAMES = new Set(["夏晴", "伍文彬", "李星龙", "姚诚", "仪少丰", "吴熙泰"]);
+const ENGLISH_NAME_PATTERN = /^[A-Za-z][A-Za-z .'-]*$/;
 
 function clonePerson(person: MedicalExamPerson): MedicalExamPerson {
     return { ...person, adjustmentNotes: [...person.adjustmentNotes] };
+}
+
+function isLeaderName(name: string): boolean {
+    return LEADER_NAMES.has(name.trim());
+}
+
+function isEnglishName(name: string): boolean {
+    return ENGLISH_NAME_PATTERN.test(name.trim());
+}
+
+function canAutoAllocate(person: MedicalExamPerson): boolean {
+    return !person.examDate && !person.isNorthAmericaLeader && !person.isLeader && !person.isForeignPilot;
 }
 
 function enrichPeople(people: MedicalExamPerson[], roster: RosterPerson[]): MedicalExamPerson[] {
     const rosterById = new Map(roster.map((person) => [person.employeeId, person]));
     return people.map((person) => {
         const match = rosterById.get(person.employeeId);
+        const name = person.name.trim() || match?.name.trim() || "";
         return {
             ...clonePerson(person),
             department: match?.department || "",
             technicalInfo: match?.technicalInfo || "",
             isNorthAmericaLeader: match?.isNorthAmericaLeader || false,
+            isLeader: isLeaderName(name),
+            isForeignPilot: isEnglishName(name),
             matchedRoster: Boolean(match)
         };
     });
@@ -57,15 +74,21 @@ function shuffled<T>(items: T[], random: () => number): T[] {
     return result;
 }
 
-function allocatePeople(people: MedicalExamPerson[], slots: QuotaSlot[], random: () => number = Math.random): AllocationResult {
+function runAllocation(
+    people: MedicalExamPerson[],
+    slots: QuotaSlot[],
+    random: () => number,
+    reservedCapacity: number
+): AllocationResult {
     const next = people.map(clonePerson);
     const byId = new Map(next.map((person) => [person.employeeId, person]));
-    const queue = shuffled(next.filter((person) => !person.examDate && !person.isNorthAmericaLeader), random);
+    const queue = shuffled(next.filter(canAutoAllocate), random);
     const assignedCounts = new Map(buildLoads(next, slots).map((load) => [load.date, load.assigned]));
+    const newlyAssignedEmployeeIds: string[] = [];
 
-    const assignQueue = (queue: MedicalExamPerson[], reserve: number): MedicalExamPerson[] => {
+    const assignQueue = (waiting: MedicalExamPerson[], reserve: number): MedicalExamPerson[] => {
         const pending: MedicalExamPerson[] = [];
-        queue.forEach((person) => {
+        waiting.forEach((person) => {
             const eligible = slots
                 .filter((slot) => (assignedCounts.get(slot.date) || 0) < Math.max(slot.capacity - reserve, 0))
                 .sort((left, right) => {
@@ -79,15 +102,29 @@ function allocatePeople(people: MedicalExamPerson[], slots: QuotaSlot[], random:
             }
             const original = byId.get(person.employeeId) as MedicalExamPerson;
             original.examDate = target.date;
+            newlyAssignedEmployeeIds.push(person.employeeId);
             assignedCounts.set(target.date, (assignedCounts.get(target.date) || 0) + 1);
         });
         return pending;
     };
 
-    const afterProtected = assignQueue(queue, DAILY_RESERVED_CAPACITY);
-    const afterFull = assignQueue(afterProtected, 0);
-    const pendingEmployeeIds = afterFull.map((person) => person.employeeId);
-    return { people: next, dailyLoads: buildLoads(next, slots), pendingEmployeeIds };
+    const pendingQueue = reservedCapacity > 0
+        ? assignQueue(assignQueue(queue, reservedCapacity), 0)
+        : assignQueue(queue, 0);
+    return {
+        people: next,
+        dailyLoads: buildLoads(next, slots),
+        pendingEmployeeIds: pendingQueue.map((person) => person.employeeId),
+        newlyAssignedEmployeeIds
+    };
+}
+
+function allocatePeople(people: MedicalExamPerson[], slots: QuotaSlot[], random: () => number = Math.random): AllocationResult {
+    return runAllocation(people, slots, random, DAILY_RESERVED_CAPACITY);
+}
+
+function allocateRemainingPeople(people: MedicalExamPerson[], slots: QuotaSlot[], random: () => number = Math.random): AllocationResult {
+    return runAllocation(people, slots, random, 0);
 }
 
 function parseDateKey(dateKey: string): Date | null {
@@ -177,7 +214,7 @@ function buildHealthReport(
     const protectedCapacity = imported.slots.reduce((sum, slot) => sum + Math.max(slot.capacity - DAILY_RESERVED_CAPACITY, 0), 0);
     items.push(
         healthItem("roster-summary", "info", "花名册识别", `已从 ${roster.sheetName} 识别 ${roster.people.length} 人，其中 RAMA=1 共 ${roster.people.filter((person) => person.isNorthAmericaLeader).length} 人。`),
-        healthItem("candidate-summary", "info", "待排名单", `${candidate.name} 共 ${people.length} 人，其中北美带队 ${people.filter((person) => person.isNorthAmericaLeader).length} 人。`),
+        healthItem("candidate-summary", "info", "待排名单", `${candidate.name} 共 ${people.length} 人，其中北美带队 ${people.filter((person) => person.isNorthAmericaLeader).length} 人、领导 ${people.filter((person) => person.isLeader).length} 人、外籍飞行员 ${people.filter((person) => person.isForeignPilot).length} 人。`),
         healthItem("quota-summary", "info", "体检额度", `识别 ${imported.slots.length} 个可用体检日，总额度 ${totalCapacity} 人；第一轮保留每日 ${DAILY_RESERVED_CAPACITY} 个名额后可排 ${protectedCapacity} 人。`)
     );
     return items;
@@ -221,7 +258,9 @@ export const MedicalExamLogic = {
     ...workbook,
     enrichPeople,
     buildLoads,
+    canAutoAllocate,
     allocatePeople,
+    allocateRemainingPeople,
     getWarning,
     buildLeaderCopyText,
     buildHealthReport,
