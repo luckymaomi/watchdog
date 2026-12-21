@@ -1,5 +1,6 @@
 import JSZip from "jszip";
 import { parseWordXml, serializeWordXml, setWordText, wordChildren, wordRows, wordText, type WordDocument, type WordElement, type WordRow } from "../../../personnel-structure-stats/docx-xml";
+import { kindLabel, shortDate } from "./logic";
 import type { DangerousGoodsDraft, DangerousGoodsFile, DangerousGoodsTemplates } from "./models";
 
 const WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -25,11 +26,6 @@ function findParagraph(body: WordElement, prefix: string): WordElement {
     const paragraph = wordChildren(body, "p").find((item) => (item.textContent || "").replace(/\s+/g, "").startsWith(prefix));
     if (!paragraph) throw new Error(`Word 模板缺少字段：${prefix}`);
     return paragraph;
-}
-
-function shortDate(value: string): string {
-    const match = value.match(/^\d{4}年(\d{2})月(\d{2})日$/);
-    return match ? `${match[1]}月${match[2]}日` : value;
 }
 
 async function openDocument(bytes: Uint8Array): Promise<{ zip: JSZip; document: WordDocument }> {
@@ -86,7 +82,6 @@ async function fillAttitude(source: Uint8Array, draft: DangerousGoodsDraft): Pro
 
 async function fillAttendance(source: Uint8Array, draft: DangerousGoodsDraft): Promise<Uint8Array> {
     const { zip, document } = await openDocument(source);
-    const body = firstBody(document);
     replacePlaceholder(document, "{培训时间}", draft.trainingDate);
     replacePlaceholder(document, "{任务模拟日期}", draft.taskDate);
     replacePlaceholder(document, "{试卷考核日期}", draft.examDate);
@@ -95,8 +90,13 @@ async function fillAttendance(source: Uint8Array, draft: DangerousGoodsDraft): P
     const rows = wordRows(table);
     const header = rows[8]?.cells;
     if (!header || header.length < 5) throw new Error("签到表模板缺少学员表头。");
-    replacePlaceholder(document, "{上午签名}", shortDate(draft.examDate));
-    replacePlaceholder(document, "{下午签名}", shortDate(draft.examDate));
+    if (draft.kind === "initial") {
+        replacePlaceholder(document, "{第1天签名}", draft.day1Sign);
+        replacePlaceholder(document, "{第2天签名}", draft.day2Sign);
+    } else {
+        replacePlaceholder(document, "{上午签名}", shortDate(draft.examDate));
+        replacePlaceholder(document, "{下午签名}", shortDate(draft.examDate));
+    }
     const dataRows = prepareParticipantRows(table, 9, draft.participants.length);
     draft.participants.forEach((person, index) => {
         const cells = dataRows[index].cells;
@@ -112,17 +112,19 @@ async function cloneRaw(source: Uint8Array): Promise<Uint8Array> { return source
 function safe(value: string): string { return value.replace(/[\\/:*?"<>|]/g, "_").trim(); }
 
 export async function buildDangerousGoodsFiles(templates: DangerousGoodsTemplates, draft: DangerousGoodsDraft): Promise<DangerousGoodsFile[]> {
+    const label = kindLabel(draft.kind);
+    const attendanceSource = draft.kind === "initial" ? templates.attendanceInitial : templates.attendanceRecurrent;
     const instructor = await fillInstructorSurvey(templates.instructorSurvey, draft);
     const attitude = await fillAttitude(templates.attitude, draft);
-    const attendance = await fillAttendance(templates.attendance, draft);
+    const attendance = await fillAttendance(attendanceSource, draft);
     const blankCopies = draft.participants.length + 1;
     const files: DangerousGoodsFile[] = [
-        { fileName: "危险品复训_教员评估员调查问卷.docx", bytes: instructor },
-        { fileName: "危险品复训_学员态度评价表.docx", bytes: attitude },
-        { fileName: "危险品复训_签到表.docx", bytes: attendance },
-        { fileName: "危险品复训_学员培训后调查问卷_打3份.docx", bytes: await cloneRaw(templates.postSurvey) },
-        { fileName: `危险品复训_飞行机组任务模拟评估表_打${blankCopies}份.docx`, bytes: await cloneRaw(templates.simulation) },
-        { fileName: `危险品复训_飞行机组试卷_打${blankCopies}份.docx`, bytes: await cloneRaw(templates.exam) }
+        { fileName: `危险品${label}_教员评估员调查问卷.docx`, bytes: instructor },
+        { fileName: `危险品${label}_学员态度评价表.docx`, bytes: attitude },
+        { fileName: `危险品${label}_签到表.docx`, bytes: attendance },
+        { fileName: `危险品${label}_学员培训后调查问卷_打3份.docx`, bytes: await cloneRaw(templates.postSurvey) },
+        { fileName: `危险品${label}_飞行机组任务模拟评估表_打${blankCopies}份.docx`, bytes: await cloneRaw(templates.simulation) },
+        { fileName: `危险品${label}_飞行机组试卷_打${blankCopies}份.docx`, bytes: await cloneRaw(templates.exam) }
     ];
     return files.map((file) => ({ ...file, fileName: safe(file.fileName) }));
 }

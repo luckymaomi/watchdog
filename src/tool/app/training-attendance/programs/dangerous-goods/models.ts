@@ -1,6 +1,9 @@
 import type { CrewRosterEntry } from "../../../crew-match-name-id/models";
 
+export type DangerousGoodsKind = "initial" | "recurrent";
+
 export interface DangerousGoodsInput {
+    kind: string;
     sourceText: string;
     instructor: string;
     trainingDate: string;
@@ -21,11 +24,14 @@ export interface DangerousGoodsIssue {
 }
 
 export interface DangerousGoodsDraft {
+    kind: DangerousGoodsKind;
     instructor: string;
     trainingDate: string;
     taskDate: string;
     examDate: string;
     location: string;
+    day1Sign: string;
+    day2Sign: string;
     participants: DangerousGoodsParticipant[];
     issues: DangerousGoodsIssue[];
 }
@@ -36,7 +42,8 @@ export interface DangerousGoodsTemplates {
     postSurvey: Uint8Array;
     simulation: Uint8Array;
     exam: Uint8Array;
-    attendance: Uint8Array;
+    attendanceInitial: Uint8Array;
+    attendanceRecurrent: Uint8Array;
 }
 
 export interface DangerousGoodsFile {
