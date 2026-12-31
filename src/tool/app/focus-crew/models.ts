@@ -2,15 +2,18 @@ import type * as XLSX from "xlsx-js-style";
 
 export type FocusCrewWorkbook = XLSX.WorkBook;
 export type FocusCrewWorksheet = XLSX.WorkSheet;
-export type FocusCrewCategory = "重点关注" | "一般关注" | "预防性关注" | "三新人员（不上会）" | "长期关注";
+export type FocusCrewCategory = "重点关注" | "一般关注" | "预防性关注" | "三新人员（不上会）";
 export type FocusCrewJsonRow = unknown[];
 export type FocusCrewCategoryTotals = Partial<Record<FocusCrewCategory, number>>;
 
 export interface FocusSheetInfo {
     name: string;
-    category: FocusCrewCategory;
     columns: string[];
     data: FocusCrewJsonRow[];
+    headerRowIndex: number;
+    typeCol: number;
+    levelCol: number;
+    nameCol: number;
 }
 
 export interface FocusCrewCategoryConfigEntry {
@@ -22,6 +25,8 @@ export interface FocusCrewCategoryConfigEntry {
 export interface FocusCrewCollectResult {
     focusData: Record<string, FocusCrewCategory[]>;
     focusNames: string[];
+    skippedExitedCount: number;
+    unmappedCount: number;
 }
 
 export interface FocusCrewHighlightResult {
@@ -32,9 +37,9 @@ export interface FocusCrewHighlightResult {
 
 export interface FocusCrewLogicApi {
     CATEGORY_CONFIG: Record<FocusCrewCategory, FocusCrewCategoryConfigEntry>;
-    detectCategory(sheetName: string): FocusCrewCategory | null;
+    mapRowCategory(personType: unknown, controlLevel: unknown): FocusCrewCategory | null;
     parseFocusWorkbook(workbook: FocusCrewWorkbook): FocusSheetInfo[];
-    collectFocusData(focusSheets: FocusSheetInfo[], nameColumnBySheetIndex: Record<number, number>): FocusCrewCollectResult;
+    collectFocusData(focusSheets: FocusSheetInfo[]): FocusCrewCollectResult;
     buildHighlightedWorkbook(
         scheduleWorkbook: FocusCrewWorkbook,
         scheduleNameCol: number,

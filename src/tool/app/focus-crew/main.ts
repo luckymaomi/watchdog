@@ -90,39 +90,40 @@ function showStatus(id: 'scheduleStatus' | 'focusStatus', msg: string, type: 'su
 
 function loadSchedulePreview() {
     if (!scheduleWorkbook) return;
-    
+
     const sheet = scheduleWorkbook.Sheets[scheduleWorkbook.SheetNames[0]];
     const json = XLSX.utils.sheet_to_json<FocusCrewJsonRow>(sheet, {header: 1, raw: false});
-    
+
     if (json.length === 0) {
         showStatus('scheduleStatus', '表格为空', 'error');
         return;
     }
-    
+
     scheduleColumns = (json[0] || []).map((c, i) => c ? String(c) : '列' + (i+1));
     scheduleData = json;
-    
+
     renderPreview(elements.schedulePreview, scheduleColumns, json.slice(0, 6));
     renderSelectors(elements.scheduleIdCol, elements.scheduleNameCol, scheduleColumns);
-    
+
     elements.scheduleConfigSection.style.display = 'block';
     checkReady();
 }
 
 function loadFocusPreview() {
     if (!focusWorkbook) return;
-    
+
     focusSheets = logic.parseFocusWorkbook(focusWorkbook);
-    
+
     if (focusSheets.length === 0) {
-        showStatus('focusStatus', '未找到有效的关注类别工作表', 'error');
+        showStatus('focusStatus', '未找到含「人员类别 / 管控等级 / 姓名」表头的管控总表工作表', 'error');
+        elements.focusConfigSection.style.display = 'none';
         return;
     }
-    
-    renderFocusSheets(elements.focusSheetsConfig, focusSheets, CATEGORY_CONFIG);
-    
-    showStatus('focusStatus', '已加载 ' + focusSheets.length + ' 个关注类别工作表', 'success');
-    
+
+    renderFocusSheets(elements.focusSheetsConfig, focusSheets);
+
+    showStatus('focusStatus', '已加载 ' + focusSheets.length + ' 个管控总表工作表', 'success');
+
     elements.focusConfigSection.style.display = 'block';
     checkReady();
 }
@@ -135,7 +136,7 @@ function checkReady() {
 
 function doHighlight() {
     const scheduleNameCol = Number.parseInt(elements.scheduleNameCol.value, 10);
-    
+
     if (isNaN(scheduleNameCol)) {
         alert('请选择审班表的姓名列');
         return;
@@ -144,45 +145,39 @@ function doHighlight() {
         alert('请先上传审班表');
         return;
     }
-    
-    const nameColumnBySheetIndex: Record<number, number> = {};
-    
-    for (let sheetIdx = 0; sheetIdx < focusSheets.length; sheetIdx++) {
-        const sheetInfo = focusSheets[sheetIdx];
-        const nameColSelect = document.getElementById('focusNameCol_' + sheetIdx);
-        
-        if (!(nameColSelect instanceof HTMLSelectElement)) {
-            console.warn('未找到工作表 [' + sheetInfo.name + '] 的姓名列选择器');
-            continue;
-        }
-        
-        const nameCol = Number.parseInt(nameColSelect.value, 10);
-        
-        if (isNaN(nameCol)) {
-            alert('请选择 [' + sheetInfo.name + '] 的姓名列');
-            return;
-        }
-
-        nameColumnBySheetIndex[sheetIdx] = nameCol;
+    if (focusSheets.length === 0) {
+        alert('请先上传重点人员管控总表');
+        return;
     }
-    
-    const focusResult = logic.collectFocusData(focusSheets, nameColumnBySheetIndex);
+
+    const focusResult = logic.collectFocusData(focusSheets);
     const focusNames = focusResult.focusNames;
     console.log('重点人员总数:', focusNames.length);
     console.log('重点人员示例:', focusNames.slice(0, 10));
-    
+    console.log('跳过退出人员:', focusResult.skippedExitedCount);
+    console.log('未映射类别行:', focusResult.unmappedCount);
+
     if (focusNames.length === 0) {
-        alert('未找到任何重点人员，请检查重点人员表的姓名列是否选择正确');
+        alert('未找到任何可标注重点人员，请检查管控总表的人员类别和管控等级');
         return;
     }
-    
+
     const highlightResult = logic.buildHighlightedWorkbook(scheduleWorkbook, scheduleNameCol, focusResult.focusData);
     resultWorkbook = highlightResult.workbook;
     Object.keys(highlightResult.sheetMatchCounts).forEach(sheetName => {
         console.log('工作表 [' + sheetName + '] 匹配到 ' + highlightResult.sheetMatchCounts[sheetName] + ' 人');
     });
-    
-    displayStats(elements.resultStats, focusNames.length, highlightResult.matchedCategories, CATEGORY_CONFIG);
+
+    displayStats(
+        elements.resultStats,
+        focusNames.length,
+        highlightResult.matchedCategories,
+        CATEGORY_CONFIG,
+        {
+            skippedExitedCount: focusResult.skippedExitedCount,
+            unmappedCount: focusResult.unmappedCount
+        }
+    );
     elements.exportBtn.disabled = false;
 }
 

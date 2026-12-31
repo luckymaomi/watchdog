@@ -17,7 +17,7 @@
 | proof-king | `text-engine.ts`、`alignment-*.ts`、`navigation.ts`、`word-report.ts`、项目包 | `proof-king/` | 事件方向、顺序、人工决定及报告契约对应；算法阈值未在自然语言中完整枚举，独立实现需用分支样例验收 |
 | crew-match-name-id | `logic.ts`、`table-editor.ts`、`export.ts`：必需表头、文本出现顺序、自定义列和选中范围 | `crew-match-name-id/logic.test.ts` | 关键契约对应；同名候选不自动消歧，导出技术等级为显式选项 |
 | hotel-bill-check | `logic.ts`、`export-actions.ts`：同名最近日、同距保留首条、重复使用、证明超链接 | `hotel-bill-check/export.test.ts` | 已补明非法账单行跳过和短日期旧解析行为；短日期业务解释仍须 owner 确认，未改变程序 |
-| focus-crew | `logic.ts`：第二行为重点表表头，第三行起读人，只识别配置类别 | `focus-crew/logic.test.ts` | 已修正文档“第二行起读数据”和未知类别仍保留的描述；姓名为实际匹配键 |
+| focus-crew | `logic.ts`：按「人员类别 / 管控等级 / 姓名」表头识别管控总表，映射重点/一般/预防/三新，退出不标 | `focus-crew/logic.test.ts` | 姓名匹配键清除空白与旧标签；当前版本不输出长期 |
 | crew-flight-stats | `logic.ts`、`main.ts`：固定 A/B 列、姓名单元格计数、导出矩阵 | `crew-flight-stats/logic.test.ts` | 已补明导出首列表头实际为“加分项”、零班为空白；部分命中的未知文字不进入未匹配列表 |
 | crew-strength-report | `workbook.ts`、`logic.ts`、`export.ts`：表头扫描、仅运行人员、快照顺序与三个结果表 | `crew-strength-report/` | 关键契约对应；人员范围不同于人员结构统计，不能共用过滤条件 |
 | word-template-filler | 配置解析、`generated-app-*.ts`、`app-packager.ts`：单份/批量和日期归一 | `word-template-filler/generated-batch.test.ts` | 关键契约对应；列表/循环禁用批量，生成应用另有自身分发契约 |

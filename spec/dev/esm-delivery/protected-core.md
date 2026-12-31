@@ -12,7 +12,7 @@
 | 校对之王 | DOCX/PDF 读取、噪音过滤、文本切分、锚点和 1:N/N:1/N:M 对齐、事件分类排序、导航分组、人工决定、Excel/Word 报告、项目包 | `tests/tool/proof-king/` |
 | 航线班次统计 | 名单顺序解析、文本姓名匹配、航线统计、未匹配单元格、人员顺序、导出行 | `tests/tool/crew-flight-stats/logic.test.ts` |
 | 酒店皇帝 | 酒店账单/入住表读取、姓名与日期匹配、差异分类、导出工作簿结构 | `tests/tool/hotel-bill-check/export.test.ts` |
-| 重点人员标注 | 表头识别、员工号归一、重点人员匹配、单元格样式与导出 | `tests/tool/focus-crew/logic.test.ts` |
+| 重点人员标注 | 管控总表表头识别、类别映射、姓名空白归一、重点人员匹配、单元格样式与导出 | `tests/tool/focus-crew/logic.test.ts` |
 | 姓名匹配员工号 | 文本姓名识别、员工号映射、未匹配/多匹配、编辑状态、Excel 与图片导出 | `tests/tool/crew-match-name-id/logic.test.ts` |
 | 文本拼接助手 | 分隔符识别、空项处理、顺序与输出拼接 | `tests/tool/text-joiner/logic.test.ts` |
 | 珠海皇帝 | 场次/账单表头读取、姓名规范化、人次统计、状态与图表输入 | `tests/tool/session-bill-check/logic.test.ts` |

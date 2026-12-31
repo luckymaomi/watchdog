@@ -69,7 +69,7 @@
     
     <div class="card mb-4">
         <div class="card-body">
-            <h5 class="card-title border-bottom pb-2 mb-3">第二步：上传重点人员表</h5>
+            <h5 class="card-title border-bottom pb-2 mb-3">第二步：上传管控总表</h5>
             <input type="file" class="form-control" style="max-width:400px" id="focusFile" accept=".xlsx,.xls">
             <div id="focusStatus" class="status"></div>
             <div id="focusConfigSection" style="display:none;">
@@ -86,7 +86,6 @@
                 <div class="legend-item"><div class="legend-color legend-color-2"></div><span>一般关注</span></div>
                 <div class="legend-item"><div class="legend-color legend-color-3"></div><span>预防性关注</span></div>
                 <div class="legend-item"><div class="legend-color legend-color-4"></div><span>三新人员</span></div>
-                <div class="legend-item"><div class="legend-color legend-color-5"></div><span>长期关注</span></div>
             </div>
             <div class="d-flex gap-2 mt-3">
                 <button id="highlightBtn" class="btn btn-outline-secondary">开始标注</button>
@@ -101,9 +100,10 @@
             <h5 class="card-title border-bottom pb-2 mb-3">使用说明</h5>
             <ol class="text-muted mb-0">
                 <li>上传审班表，选择员工号列和姓名列</li>
-                <li>上传重点人员表，为每个工作表分别选择员工号列和姓名列</li>
+                <li>上传飞行员精细化管控措施跟踪总表；程序自动识别「人员类别 / 管控等级 / 姓名」列</li>
                 <li>点击"开始标注"进行匹配</li>
-                <li>如果一个人属于多个类别，会在姓名后加标记，如"张三[重点][一般]"</li>
+                <li>映射规则：人员类别含三新→[三新]；高度关注→[重点]；含一般关注→[一般]；含预防→[预防]；新进机长/副驾驶→[三新]；退出人员不标注</li>
+                <li>姓名匹配会去掉全部空白，并清除审班表上已有的旧标签后再重标</li>
                 <li>点击"导出Excel"下载标注后的审班表</li>
                 <li class="text-danger">注意：导出的Excel中日期时间格式会丢失，建议将导出表的姓名列复制回原表</li>
             </ol>
